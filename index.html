@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blockly → Python</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#fafafa;
+  --fg:#111;
+  --muted:#888;
+  --light:#e8e8e8;
+  --lighter:#f2f2f2;
+  --accent:#1a1a1a;
+  --green:#16a34a;
+  --green-bg:#f0fdf4;
+  --green-border:#bbf7d0;
+  --red:#dc2626;
+  --red-bg:#fef2f2;
+  --red-border:#fecaca;
+  --blue:#2563eb;
+  --code-bg:#111;
+  --code-fg:#e2e8f0;
+  --kw:#f472b6;
+  --str:#86efac;
+  --num:#fda4af;
+  --fn:#7dd3fc;
+  --cm:#6b7280;
+}
+
+html{font-size:16px}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;line-height:1.5}
+
+/* ── Layout ── */
+.shell{max-width:680px;margin:0 auto;padding:0 24px 80px}
+
+/* ── Top bar ── */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:28px 0 0;margin-bottom:48px;
+  border-bottom:1px solid var(--light);padding-bottom:20px;
+}
+.brand{font-family:'DM Serif Display',serif;font-size:1.1rem;letter-spacing:-0.3px;color:var(--fg)}
+.brand small{font-family:'DM Sans',sans-serif;font-size:0.72rem;font-weight:500;color:var(--muted);display:block;letter-spacing:1.5px;text-transform:uppercase;margin-top:1px}
+.timer-box{text-align:right}
+.timer{font-family:'DM Mono',monospace;font-size:1.1rem;font-weight:500;color:var(--fg);letter-spacing:1px}
+.timer-label{font-size:0.7rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-top:1px}
+
+/* ── Progress ── */
+.prog-wrap{margin-bottom:44px}
+.prog-meta{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.prog-tier{font-size:0.72rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.prog-count{font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--muted)}
+.prog-track{height:2px;background:var(--light);position:relative}
+.prog-fill{height:100%;background:var(--fg);transition:width .5s cubic-bezier(.4,0,.2,1);position:relative}
+.prog-fill::after{content:'';position:absolute;right:-1px;top:-2px;width:6px;height:6px;border-radius:50%;background:var(--fg)}
+.tier-markers{display:flex;margin-top:8px;gap:0}
+.tier-m{flex:1;font-size:0.65rem;color:var(--muted);letter-spacing:0.5px}
+.tier-m:not(:first-child){text-align:center}
+.tier-m:last-child{text-align:right}
+
+/* ── Question card ── */
+.qcard{animation:qIn .35s ease both}
+@keyframes qIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+.q-label{display:flex;align-items:center;gap:10px;margin-bottom:20px}
+.q-num{font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--muted);letter-spacing:1px}
+.q-tier-tag{font-size:0.65rem;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:3px 8px;border:1px solid currentColor;border-radius:3px}
+
+.q-title{font-family:'DM Serif Display',serif;font-size:1.6rem;letter-spacing:-0.5px;line-height:1.2;margin-bottom:8px}
+.q-sub{font-size:0.92rem;color:var(--muted);font-weight:400;margin-bottom:28px;line-height:1.6}
+
+/* ── Hint ── */
+.hint{display:flex;gap:12px;padding:14px 16px;border-left:2px solid var(--light);margin-bottom:32px;font-size:0.85rem;color:var(--muted);line-height:1.6}
+.hint b{color:var(--fg);font-weight:500}
+
+/* ── Block visual ── */
+.block-section{margin-bottom:32px}
+.section-eyebrow{font-size:0.65rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+
+.bblock{display:inline-block;border-radius:6px;overflow:hidden;font-family:'DM Mono',monospace;font-size:0.82rem;min-width:240px;animation:bIn .4s cubic-bezier(.34,1.4,.64,1) .05s both}
+@keyframes bIn{from{opacity:0;transform:scale(.85) rotate(-1deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+
+.bhead{padding:8px 14px;display:flex;align-items:center;gap:7px;font-size:0.78rem;font-weight:500;color:rgba(0,0,0,.7);letter-spacing:0.3px}
+.bbody{background:rgba(255,255,255,.92);padding:10px 14px;display:flex;flex-direction:column;gap:7px}
+.brow{display:flex;align-items:center;gap:7px;color:#333;font-size:0.8rem;white-space:nowrap;flex-wrap:wrap}
+.brow.ind{margin-left:18px;padding-left:10px;border-left:2px solid rgba(0,0,0,.12)}
+.bpill{display:inline-block;padding:2px 9px;border-radius:4px;color:white;font-size:0.75rem}
+
+/* ── Options ── */
+.opts-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:22px}
+@media(max-width:520px){.opts-grid{grid-template-columns:1fr}}
+
+.opt{
+  background:white;border:1.5px solid var(--light);border-radius:6px;
+  padding:14px 16px;cursor:pointer;text-align:left;position:relative;
+  transition:border-color .15s,background .15s,transform .12s;
+  font-family:'DM Mono',monospace;
+}
+.opt:hover:not(.locked){border-color:#aaa;transform:translateY(-1px)}
+.opt.correct{border-color:var(--green);background:var(--green-bg)}
+.opt.wrong{border-color:var(--red);background:var(--red-bg);animation:shake .3s ease}
+.opt.locked{cursor:default}
+@keyframes shake{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+
+.opt-mark{position:absolute;top:10px;right:10px;font-size:0.75rem;font-weight:600;opacity:0;transition:opacity .2s;font-family:'DM Sans',sans-serif}
+.opt.correct .opt-mark{opacity:1;color:var(--green)}
+.opt.wrong .opt-mark{opacity:1;color:var(--red)}
+
+.code-line{font-size:0.8rem;line-height:1.9;color:#555}
+.kw{color:#7c3aed}.str{color:var(--green)}.num{color:#ea580c}.fn{color:var(--blue)}.cind{display:block;padding-left:16px}.cm{color:#9ca3af;font-style:italic}
+
+/* ── Feedback ── */
+.fb{display:none;border-radius:6px;padding:14px 18px;font-size:0.87rem;line-height:1.6;margin-bottom:20px;animation:fbIn .35s ease}
+@keyframes fbIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fb.show{display:flex;gap:12px;align-items:flex-start}
+.fb.ok{background:var(--green-bg);border:1px solid var(--green-border);color:#166534}
+.fb.look{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
+.fb-icon{font-size:0.9rem;flex-shrink:0;margin-top:2px}
+.fb-body strong{display:block;font-weight:600;margin-bottom:2px}
+
+/* ── Next button ── */
+.next-btn{
+  display:none;width:100%;padding:14px;
+  background:var(--fg);color:white;border:none;border-radius:6px;
+  font-family:'DM Sans',sans-serif;font-size:0.9rem;font-weight:500;
+  cursor:pointer;letter-spacing:0.3px;
+  transition:opacity .2s,transform .15s;
+}
+.next-btn.show{display:block}
+.next-btn:hover{opacity:.85;transform:translateY(-1px)}
+
+/* ── Tier intro ── */
+.tier-intro{text-align:center;padding:48px 0 36px;animation:qIn .4s ease}
+.tier-number{font-family:'DM Mono',monospace;font-size:0.72rem;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:16px}
+.tier-title{font-family:'DM Serif Display',serif;font-size:2.4rem;letter-spacing:-1px;margin-bottom:12px}
+.tier-desc{font-size:0.95rem;color:var(--muted);max-width:340px;margin:0 auto 36px;line-height:1.65}
+.tier-concepts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:40px}
+.concept-tag{font-size:0.72rem;font-weight:500;padding:4px 12px;border:1px solid var(--light);border-radius:3px;color:var(--muted);letter-spacing:0.5px}
+.start-btn{
+  padding:13px 40px;background:var(--fg);color:white;border:none;border-radius:6px;
+  font-family:'DM Sans',sans-serif;font-size:0.9rem;font-weight:500;cursor:pointer;
+  transition:opacity .2s;letter-spacing:0.3px;
+}
+.start-btn:hover{opacity:.8}
+
+/* ── Score bar (bottom) ── */
+.score-strip{display:flex;align-items:center;justify-content:space-between;margin-top:36px;padding-top:16px;border-top:1px solid var(--light);font-size:0.78rem;color:var(--muted)}
+.score-dots{display:flex;gap:5px}
+.sdot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--light);background:white;transition:all .3s}
+.sdot.hit{background:var(--green);border-color:var(--green)}
+.sdot.miss{background:var(--red-border);border-color:var(--red-border)}
+
+/* ── Win screen ── */
+.win{text-align:center;padding:40px 0 20px;animation:qIn .5s ease}
+.win-label{font-family:'DM Mono',monospace;font-size:0.7rem;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:20px}
+.win-title{font-family:'DM Serif Display',serif;font-size:2.8rem;letter-spacing:-1.5px;margin-bottom:14px}
+.win-sub{font-size:0.95rem;color:var(--muted);max-width:380px;margin:0 auto 36px;line-height:1.65}
+.win-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:400px;margin:0 auto 40px;text-align:left}
+.win-stat{padding:16px;background:white;border:1px solid var(--light);border-radius:6px}
+.win-stat-val{font-family:'DM Serif Display',serif;font-size:2rem;letter-spacing:-1px;margin-bottom:2px}
+.win-stat-lbl{font-size:0.7rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:500}
+.restart-btn{padding:13px 36px;background:white;color:var(--fg);border:1.5px solid var(--light);border-radius:6px;font-family:'DM Sans',sans-serif;font-size:0.9rem;font-weight:500;cursor:pointer;transition:border-color .15s,background .15s;letter-spacing:0.3px}
+.restart-btn:hover{border-color:#aaa;background:var(--lighter)}
+
+/* ── Divider line ── */
+.rule{height:1px;background:var(--light);margin:32px 0}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <div class="topbar">
+    <div class="brand">
+      Blockly → Python
+      <small>Kurz pro první stupeň</small>
+    </div>
+    <div class="timer-box">
+      <div class="timer" id="timerDisplay">00:00</div>
+      <div class="timer-label">čas</div>
+    </div>
+  </div>
+
+  <div class="prog-wrap">
+    <div class="prog-meta">
+      <span class="prog-tier" id="progTierLabel">—</span>
+      <span class="prog-count" id="progCount">0 / 20</span>
+    </div>
+    <div class="prog-track">
+      <div class="prog-fill" id="progFill" style="width:0%"></div>
+    </div>
+    <div class="tier-markers">
+      <span class="tier-m">Start</span>
+      <span class="tier-m">Základ</span>
+      <span class="tier-m">Rozvoj</span>
+      <span class="tier-m">Pokročilý</span>
+      <span class="tier-m">Expert</span>
+    </div>
+  </div>
+
+  <div id="main"></div>
+
+  <div class="score-strip">
+    <span>Dosavadní výsledky</span>
+    <div class="score-dots" id="scoreDots"></div>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────
+//  DATA
+// ─────────────────────────────────────────
+const TIERS = [
+  {
+    id:0, name:'Základ', color:'#6b7280', concepts:['print()','proměnné','komentáře','vstup','čísla'],
+    desc:'Poznáváme základní stavební kameny Pythonu — výpis, proměnné a jednoduché výpočty.'
+  },
+  {
+    id:1, name:'Rozvoj', color:'#2563eb', concepts:['if / else','for smyčka','while smyčka','seznamy','funkce'],
+    desc:'Přidáváme větvení, smyčky a vlastní funkce — Python začíná dávat smysl.'
+  },
+  {
+    id:2, name:'Pokročilý', color:'#7c3aed', concepts:['parametry','return','slovníky','vnořené if','f-stringy'],
+    desc:'Funkce dostávají parametry, pracujeme se složitějšími datovými strukturami.'
+  },
+  {
+    id:3, name:'Expert', color:'#b45309', concepts:['list comprehension','try/except','více parametrů','bool logika','řetězení'],
+    desc:'Pokročilé vzory Pythonu, které usnadňují psaní čitelnějšího a kratšího kódu.'
+  }
+];
+
+const QS = [
+  // ── Tier 0: Základ ──────────────────────────────────────────────
+  {
+    tier:0,
+    title:'Vypiš pozdrav',
+    sub:'Jak přeložíme blok „Řekni Ahoj světe!" do Pythonu?',
+    hint:'Příkaz <b>print()</b> vypíše cokoli, co vložíme do závorek. Text musí být v uvozovkách.',
+    block:{color:'#3b82f6',label:'💬 Výstup',rows:[{text:'Řekni',pill:{bg:'#1d4ed8',text:'"Ahoj světe!"'}}]},
+    opts:[
+      {c:`<span class='kw'>print</span>(<span class='str'>"Ahoj světe!"</span>)`,ok:true},
+      {c:`<span class='kw'>say</span>(<span class='str'>"Ahoj světe!"</span>)`,ok:false},
+      {c:`<span class='str'>"Ahoj světe!"</span>`,ok:false},
+      {c:`<span class='fn'>write</span>(<span class='str'>"Ahoj světe!"</span>)`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'print() je základní příkaz pro výpis. Závorky jsou povinné — bez nich Python neví, co vypsat.'},
+    no:{h:'Podívej se na zelenou možnost.',b:'Klíčové slovo je print — přesně tak se jmenuje příkaz pro výpis. say ani write Python nezná.'}
+  },
+  {
+    tier:0,
+    title:'Ulož číslo',
+    sub:'Jak uložíme hodnotu 10 do proměnné s názvem „věk"?',
+    hint:'Proměnná je pojmenovaná krabička. Hodnotu do ní uložíme znakem <b>=</b> (jedno rovnítko). Vlevo jméno, vpravo hodnota.',
+    block:{color:'#ec4899',label:'📦 Proměnná',rows:[{text:'Nastav',pill:{bg:'#be185d',text:'věk'},after:'na',pill2:{bg:'#9d174d',text:'10'}}]},
+    opts:[
+      {c:`věk <span class='kw'>=</span> <span class='num'>10</span>`,ok:true},
+      {c:`věk <span class='kw'>==</span> <span class='num'>10</span>`,ok:false},
+      {c:`<span class='num'>10</span> <span class='kw'>=</span> věk`,ok:false},
+      {c:`<span class='kw'>set</span> věk <span class='num'>10</span>`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'= ukládá hodnotu, == porovnává. A pořadí je vždy jméno proměnné = hodnota — ne naopak.'},
+    no:{h:'Dívej se na znaménko a pořadí.',b:'= (jedno) ukládá. == (dvě) porovnává. Název proměnné musí být vlevo — věk = 10, ne 10 = věk.'}
+  },
+  {
+    tier:0,
+    title:'Komentář v kódu',
+    sub:'Jak vypadá v Pythonu blok „Poznámka: Toto je pozdrav"?',
+    hint:'Komentáře začínají znakem <b>#</b>. Python je přeskočí a nespustí — slouží jen pro čtenáře kódu.',
+    block:{color:'#6b7280',label:'📝 Poznámka',rows:[{text:'Poznámka:',pill:{bg:'#374151',text:'Toto je pozdrav'}}]},
+    opts:[
+      {c:`<span class='cm'># Toto je pozdrav</span>`,ok:true},
+      {c:`<span class='str'>// Toto je pozdrav</span>`,ok:false},
+      {c:`<span class='kw'>note</span>(<span class='str'>"Toto je pozdrav"</span>)`,ok:false},
+      {c:`<span class='cm'>/* Toto je pozdrav */</span>`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'# na začátku řádku říká Pythonu: „toto necti jako příkaz, je to jen poznámka". // ani /* */ Python nerozumí.'},
+    no:{h:'Podívej se na zelenou odpověď — co ji odlišuje?',b:'Python používá # pro komentáře. Zápisy // nebo /* */ patří jiným jazykům (JavaScript, Java, C).'}
+  },
+  {
+    tier:0,
+    title:'Vstup od uživatele',
+    sub:'Jak přečteme, co uživatel napsal, a uložíme to do proměnné „jméno"?',
+    hint:'Příkaz <b>input()</b> zastaví program a čeká, až uživatel napíše text a stiskne Enter. Text v závorce je výzva.',
+    block:{color:'#0891b2',label:'⌨️ Vstup',rows:[{text:'Zeptej se',pill:{bg:'#155e75',text:'"Jak se jmenuješ?"'},after:'→ ulož do',pill2:{bg:'#0e7490',text:'jméno'}}]},
+    opts:[
+      {c:`jméno <span class='kw'>=</span> <span class='fn'>input</span>(<span class='str'>"Jak se jmenuješ?"</span>)`,ok:true},
+      {c:`jméno <span class='kw'>=</span> <span class='fn'>read</span>(<span class='str'>"Jak se jmenuješ?"</span>)`,ok:false},
+      {c:`<span class='fn'>input</span>(<span class='str'>"Jak se jmenuješ?"</span>) <span class='kw'>=</span> jméno`,ok:false},
+      {c:`<span class='fn'>print</span>(<span class='str'>"Jak se jmenuješ?"</span>)`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'input() vrátí text, který uživatel napsal. Ten pak uložíme do proměnné pomocí =. Výzva v závorce se zobrazí jako otázka.'},
+    no:{h:'Podívej se na zelenou možnost — všimni si příkazu input.',b:'input() je správný příkaz. read() Python nezná. A výsledek musíme uložit do proměnné — proměnná = input(otázka).'}
+  },
+  {
+    tier:0,
+    title:'Součet dvou čísel',
+    sub:'Jak vypočítáme a vypíšeme součet 5 + 3?',
+    hint:'Python zvládá matematiku přímo uvnitř print(). Nemusíme nic extra — 5 + 3 Python spočítá sám.',
+    block:{color:'#d97706',label:'🔢 Výpočet',rows:[{text:'Vypočítej',pill:{bg:'#92400e',text:'5'},after:'+',pill2:{bg:'#92400e',text:'3'},},{text:'Řekni výsledek'}]},
+    opts:[
+      {c:`<span class='kw'>print</span>(<span class='num'>5</span> <span class='kw'>+</span> <span class='num'>3</span>)`,ok:true},
+      {c:`<span class='kw'>print</span>(<span class='str'>"5 + 3"</span>)`,ok:false},
+      {c:`výsledek <span class='kw'>=</span> <span class='num'>5</span><br><span class='kw'>print</span>(výsledek <span class='kw'>+</span> <span class='num'>3</span>)`,ok:false},
+      {c:`<span class='kw'>calculate</span>(<span class='num'>5</span>, <span class='num'>3</span>)`,ok:false},
+    ],
+    ok:{h:'Výborně.',b:'Python provede výpočet uvnitř print() sám. "5 + 3" s uvozovkami by byl jen text — čísla bez uvozovek se skutečně sečtou.'},
+    no:{h:'Dívej se na zelenou odpověď — co se liší u čísel?',b:'Čísla bez uvozovek Python sečte. Text v uvozovkách vypíše doslovně — "5 + 3" by vytiskl písmena, ne výsledek 8.'}
+  },
+
+  // ── Tier 1: Rozvoj ──────────────────────────────────────────────
+  {
+    tier:1,
+    title:'Podmínka if / else',
+    sub:'Jak přeložíme „Pokud věk ≥ 15, řekni Student, jinak řekni Dítě"?',
+    hint:'Po <b>if</b> podmínka a dvojtečka. Příkaz uvnitř je odsazený. <b>else:</b> zachytí všechny ostatní případy.',
+    block:{color:'#f97316',label:'🔀 Podmínka',rows:[{text:'Pokud',pill:{bg:'#c2410c',text:'věk'},after:'>= 15'},{indent:true,text:'Řekni',pill:{bg:'#1d4ed8',text:'"Student"'}},{text:'Jinak'},{indent:true,text:'Řekni',pill:{bg:'#1d4ed8',text:'"Dítě"'}}]},
+    opts:[
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>15</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Student"</span>)</span><span class='kw'>else</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Dítě"</span>)</span>`,ok:true},
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>15</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Student"</span>)</span><span class='kw'>elif</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Dítě"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>15</span>:<br><span class='fn'>print</span>(<span class='str'>"Student"</span>)<br><span class='kw'>else</span>:<br><span class='fn'>print</span>(<span class='str'>"Dítě"</span>)`,ok:false},
+      {c:`<span class='kw'>if</span> věk <span class='kw'>></span> <span class='num'>15</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Student"</span>)</span><span class='kw'>else</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Dítě"</span>)</span>`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'if a else jsou dvojice. else nemá žádnou podmínku — zachytí vše ostatní. Oba bloky musí být odsazeny.'},
+    no:{h:'Podívej se na zelenou odpověď — dívej se na else a na odsazení.',b:'else (ne elif) zachytí ostatní případy. Příkazy uvnitř musí být odsazeny. A podmínka >= 15 zahrnuje i samotné 15.'}
+  },
+  {
+    tier:1,
+    title:'Smyčka for',
+    sub:'Jak vypíšeme čísla 0 až 4 pomocí smyčky?',
+    hint:'<b>for i in range(5)</b> projde čísla 0, 1, 2, 3, 4 — celkem 5 hodnot. Začíná od nuly!',
+    block:{color:'#10b981',label:'🔄 Smyčka for',rows:[{text:'Pro každé i od 0 do 4'},{indent:true,text:'Řekni',pill:{bg:'#065f46',text:'i'}}]},
+    opts:[
+      {c:`<span class='kw'>for</span> i <span class='kw'>in</span> <span class='fn'>range</span>(<span class='num'>5</span>):<br><span class='cind'><span class='fn'>print</span>(i)</span>`,ok:true},
+      {c:`<span class='kw'>for</span> i <span class='kw'>in</span> <span class='fn'>range</span>(<span class='num'>4</span>):<br><span class='cind'><span class='fn'>print</span>(i)</span>`,ok:false},
+      {c:`<span class='kw'>for</span> i <span class='kw'>=</span> <span class='num'>0</span> <span class='kw'>to</span> <span class='num'>4</span>:<br><span class='cind'><span class='fn'>print</span>(i)</span>`,ok:false},
+      {c:`<span class='kw'>repeat</span> <span class='num'>5</span>:<br><span class='cind'><span class='fn'>print</span>(i)</span>`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'range(5) vygeneruje čísla 0–4. range(4) by dalo jen 0–3. Python vždy začíná od nuly.'},
+    no:{h:'Dívej se na číslo v range() — kolik čísel chceme?',b:'range(n) dá čísla 0 až n-1. Chceme 0,1,2,3,4 — to je 5 čísel — proto range(5), ne range(4).'}
+  },
+  {
+    tier:1,
+    title:'Smyčka while',
+    sub:'Jak opakujeme blok, dokud je „počet" menší než 3?',
+    hint:'<b>while podmínka:</b> opakuje příkazy, dokud podmínka platí. Nezapomeň na odsazení!',
+    block:{color:'#8b5cf6',label:'🔁 While smyčka',rows:[{text:'Dokud',pill:{bg:'#5b21b6',text:'počet'},after:'< 3'},{indent:true,text:'Řekni',pill:{bg:'#1d4ed8',text:'"Ahoj"'}},{indent:true,text:'Přidej 1 k',pill:{bg:'#5b21b6',text:'počet'}}]},
+    opts:[
+      {c:`<span class='kw'>while</span> počet <span class='kw'><</span> <span class='num'>3</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Ahoj"</span>)</span><span class='cind'>počet <span class='kw'>+=</span> <span class='num'>1</span></span>`,ok:true},
+      {c:`<span class='kw'>for</span> počet <span class='kw'><</span> <span class='num'>3</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Ahoj"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>while</span> počet <span class='kw'><</span> <span class='num'>3</span>:<br><span class='fn'>print</span>(<span class='str'>"Ahoj"</span>)<br>počet <span class='kw'>+=</span> <span class='num'>1</span>`,ok:false},
+      {c:`<span class='kw'>loop</span> počet <span class='kw'><</span> <span class='num'>3</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Ahoj"</span>)</span>`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'while opakuje, dokud podmínka platí. += 1 navyšuje počet — bez toho by smyčka nikdy neskončila!'},
+    no:{h:'Podívej se na zelenou odpověď — dívej se na klíčové slovo a odsazení.',b:'while (ne for, ne loop) opakuje dokud podmínka platí. Oba příkazy uvnitř musí být odsazeny — jinak Python neví, co opakovat.'}
+  },
+  {
+    tier:1,
+    title:'Vytvoření seznamu',
+    sub:'Jak uložíme seznam barev [červená, modrá, zelená] do proměnné „barvy"?',
+    hint:'Seznamy se píší do hranatých závorek <b>[]</b>, hodnoty oddělujeme čárkami. Texty musí být v uvozovkách.',
+    block:{color:'#0891b2',label:'📋 Seznam',rows:[{text:'Vytvoř seznam',pill:{bg:'#155e75',text:'barvy'}},{indent:true,text:'červená, modrá, zelená'}]},
+    opts:[
+      {c:`barvy <span class='kw'>=</span> [<span class='str'>"červená"</span>, <span class='str'>"modrá"</span>, <span class='str'>"zelená"</span>]`,ok:true},
+      {c:`barvy <span class='kw'>=</span> (<span class='str'>"červená"</span>, <span class='str'>"modrá"</span>, <span class='str'>"zelená"</span>)`,ok:false},
+      {c:`barvy <span class='kw'>=</span> {<span class='str'>"červená"</span>, <span class='str'>"modrá"</span>, <span class='str'>"zelená"</span>}`,ok:false},
+      {c:`barvy <span class='kw'>=</span> <span class='str'>"červená, modrá, zelená"</span>`,ok:false},
+    ],
+    ok:{h:'Výborně.',b:'[] jsou hranatá závorky = seznam. () jsou kulatá závorky = n-tice. {} jsou složená závorky = množina nebo slovník.'},
+    no:{h:'Dívej se na typ závorek.',b:'Seznamy se píší do [] hranatých závorek. () je n-tice, {} je množina nebo slovník. Každý typ závorek má jiný význam.'}
+  },
+  {
+    tier:1,
+    title:'Jednoduchá funkce',
+    sub:'Jak definujeme funkci „pozdrav", která vypíše „Dobrý den!"?',
+    hint:'Funkci tvoříme pomocí <b>def</b>, pak jméno, závorky () a dvojtečku. Tělo funkce je odsazené.',
+    block:{color:'#7c3aed',label:'⚙️ Funkce',rows:[{text:'Definuj funkci',pill:{bg:'#5b21b6',text:'pozdrav'}},{indent:true,text:'Řekni',pill:{bg:'#1d4ed8',text:'"Dobrý den!"'}}]},
+    opts:[
+      {c:`<span class='kw'>def</span> <span class='fn'>pozdrav</span>():<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Dobrý den!"</span>)</span>`,ok:true},
+      {c:`<span class='kw'>function</span> <span class='fn'>pozdrav</span>():<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Dobrý den!"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>def</span> <span class='fn'>pozdrav</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Dobrý den!"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>def</span> <span class='fn'>pozdrav</span>()<br><span class='fn'>print</span>(<span class='str'>"Dobrý den!"</span>)`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'def + jméno + () + : — všechny čtyři části jsou povinné. Bez závorek nebo dvojtečky Python ohlásí chybu.'},
+    no:{h:'Podívej se na zelenou odpověď — co tam nesmí chybět?',b:'Python používá def (ne function). Za jménem musí být závorky () a dvojtečka :. Obojí je nutné.'}
+  },
+
+  // ── Tier 2: Pokročilý ────────────────────────────────────────────
+  {
+    tier:2,
+    title:'Funkce s parametrem',
+    sub:'Jak definujeme funkci „pozdrav", která přijme jméno a vypíše pozdrav?',
+    hint:'Parametr je proměnná uvnitř závorek. Při volání funkce tam dosadíme konkrétní hodnotu.',
+    block:{color:'#7c3aed',label:'⚙️ Funkce',rows:[{text:'Definuj funkci',pill:{bg:'#5b21b6',text:'pozdrav'},after:'s parametrem',pill2:{bg:'#4c1d95',text:'jméno'}},{indent:true,text:'Řekni',pill:{bg:'#1d4ed8',text:'"Ahoj,"'},after:'+ jméno'}]},
+    opts:[
+      {c:`<span class='kw'>def</span> <span class='fn'>pozdrav</span>(jméno):<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Ahoj, "</span> <span class='kw'>+</span> jméno)</span>`,ok:true},
+      {c:`<span class='kw'>def</span> <span class='fn'>pozdrav</span>():<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Ahoj, "</span> <span class='kw'>+</span> jméno)</span>`,ok:false},
+      {c:`<span class='kw'>def</span> <span class='fn'>pozdrav</span>(jméno)<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Ahoj, "</span> <span class='kw'>+</span> jméno)</span>`,ok:false},
+      {c:`<span class='kw'>def</span> <span class='fn'>pozdrav</span>(<span class='str'>"jméno"</span>):<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Ahoj, "</span> <span class='kw'>+</span> jméno)</span>`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'Parametr píšeme bez uvozovek — je to proměnná, ne text. Dvojtečka za závorkami je povinná.'},
+    no:{h:'Podívej se na to, co je uvnitř závorek a na konec řádku.',b:'Parametr se píše jako proměnná bez uvozovek. Závorky musí být — a za nimi dvojtečka :. Obojí musí být přítomno.'}
+  },
+  {
+    tier:2,
+    title:'Funkce s return',
+    sub:'Jak napíšeme funkci „součet", která vrátí součet dvou čísel?',
+    hint:'<b>return</b> ukončí funkci a vrátí hodnotu volajícímu. Bez return funkce vrací None.',
+    block:{color:'#059669',label:'↩ Návratová hodnota',rows:[{text:'Definuj funkci',pill:{bg:'#065f46',text:'součet'},after:'(a, b)'},{indent:true,text:'Vrať',pill:{bg:'#047857',text:'a + b'}}]},
+    opts:[
+      {c:`<span class='kw'>def</span> <span class='fn'>součet</span>(a, b):<br><span class='cind'><span class='kw'>return</span> a <span class='kw'>+</span> b</span>`,ok:true},
+      {c:`<span class='kw'>def</span> <span class='fn'>součet</span>(a, b):<br><span class='cind'><span class='fn'>print</span>(a <span class='kw'>+</span> b)</span>`,ok:false},
+      {c:`<span class='kw'>def</span> <span class='fn'>součet</span>(a, b)<br><span class='cind'><span class='kw'>return</span> a <span class='kw'>+</span> b</span>`,ok:false},
+      {c:`<span class='kw'>def</span> <span class='fn'>součet</span>():<br><span class='cind'><span class='kw'>return</span> a <span class='kw'>+</span> b</span>`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'return vrátí hodnotu — pak s ní lze dál pracovat. print jen vypíše — výsledek se ztratí a nelze ho uložit do proměnné.'},
+    no:{h:'Dívej se na zelenou odpověď — return vs print.',b:'print jen zobrazí. return vrátí hodnotu, se kterou lze dál počítat nebo ji uložit. Jsou to různé věci.'}
+  },
+  {
+    tier:2,
+    title:'Slovník (dictionary)',
+    sub:'Jak vytvoříme slovník s klíčem „jméno" a hodnotou „Anna"?',
+    hint:'Slovníky se píší do složených závorek <b>{}</b>. Každá položka je <b>klíč: hodnota</b>.',
+    block:{color:'#0891b2',label:'📖 Slovník',rows:[{text:'Vytvoř slovník',pill:{bg:'#155e75',text:'osoba'}},{indent:true,text:'jméno →',pill:{bg:'#0e7490',text:'"Anna"'}}]},
+    opts:[
+      {c:`osoba <span class='kw'>=</span> {<span class='str'>"jméno"</span>: <span class='str'>"Anna"</span>}`,ok:true},
+      {c:`osoba <span class='kw'>=</span> [<span class='str'>"jméno"</span>: <span class='str'>"Anna"</span>]`,ok:false},
+      {c:`osoba <span class='kw'>=</span> (<span class='str'>"jméno"</span>, <span class='str'>"Anna"</span>)`,ok:false},
+      {c:`osoba <span class='kw'>=</span> {<span class='str'>"jméno"</span> <span class='kw'>=</span> <span class='str'>"Anna"</span>}`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'Slovník {} používá dvojtečku : mezi klíčem a hodnotou. Ne = a ne hranaté závorky.'},
+    no:{h:'Podívej se na typ závorek a oddělovač.',b:'Slovník se píše do {} se dvojtečkou: {"klíč": hodnota}. [] je seznam, () je n-tice, = je přiřazení — ne oddělovač ve slovníku.'}
+  },
+  {
+    tier:2,
+    title:'f-string',
+    sub:'Jak vypíšeme „Ahoj, Anna!" pomocí f-stringu?',
+    hint:'f-string začíná písmenem <b>f</b> před uvozovkou. Proměnnou vložíme do <b>{složených závorek}</b> uvnitř textu.',
+    block:{color:'#d97706',label:'📝 f-řetězec',rows:[{text:'Řekni',pill:{bg:'#92400e',text:'f"Ahoj, {jméno}!"'}}]},
+    opts:[
+      {c:`<span class='fn'>print</span>(<span class='kw'>f</span><span class='str'>"Ahoj, {jméno}!"</span>)`,ok:true},
+      {c:`<span class='fn'>print</span>(<span class='str'>"Ahoj, " + jméno + "!"</span>)`,ok:false},
+      {c:`<span class='fn'>print</span>(<span class='str'>"Ahoj, {jméno}!"</span>)`,ok:false},
+      {c:`<span class='fn'>print</span>(<span class='kw'>f</span><span class='str'>"Ahoj, (jméno)!"</span>)`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'f před uvozovkou aktivuje f-string. Proměnná jde do {} uvnitř textu — Python ji tam dosadí. Bez f by se {} vypsal doslova.'},
+    no:{h:'Podívej se na písmeno f a na typ závorek pro proměnnou.',b:'f"..." aktivuje f-string. Bez f se {} vypíše jako text. Proměnná musí být v {}, ne v () ani jen zřetězena +.'}
+  },
+  {
+    tier:2,
+    title:'Vnořená podmínka',
+    sub:'Jak zapíšeme: pokud je věk >= 6, a zároveň < 15, vypíšeme „Žák"?',
+    hint:'Podmínky lze kombinovat pomocí <b>and</b>. Obě musí platit současně.',
+    block:{color:'#f97316',label:'🔀 Dvojitá podmínka',rows:[{text:'Pokud',pill:{bg:'#c2410c',text:'věk'},after:'>= 6',},{indent:true,text:'A zároveň',pill:{bg:'#c2410c',text:'věk'},after:'< 15'},{indent:true,text:'Řekni',pill:{bg:'#1d4ed8',text:'"Žák"'}}]},
+    opts:[
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>6</span> <span class='kw'>and</span> věk <span class='kw'><</span> <span class='num'>15</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Žák"</span>)</span>`,ok:true},
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>6</span> <span class='kw'>or</span> věk <span class='kw'><</span> <span class='num'>15</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Žák"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>if</span> <span class='num'>6</span> <span class='kw'><=</span> věk <span class='kw'><=</span> <span class='num'>14</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Žák"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>6</span>:<br><span class='cind'><span class='kw'>if</span> věk <span class='kw'><</span> <span class='num'>15</span>:<br><span class='cind'><span class='cind'><span class='fn'>print</span>(<span class='str'>"Žák"</span>)</span></span></span>`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'and vyžaduje, aby obě podmínky platily zároveň. or by stačilo, kdyby platila alespoň jedna — to bychom ale chtěli pro skoro každý věk.'},
+    no:{h:'Dívej se na slovo mezi podmínkami.',b:'and = obě podmínky musí platit. or = stačí jedna. Pro „6 ≤ věk < 15" potřebujeme and — obojí musí být splněno najednou.'}
+  },
+
+  // ── Tier 3: Expert ──────────────────────────────────────────────
+  {
+    tier:3,
+    title:'For přes seznam',
+    sub:'Jak vypíšeme každý prvek ze seznamu „barvy"?',
+    hint:'<b>for položka in seznam:</b> prochází seznam jeden prvek za druhým. Jméno „barva" je libovolné.',
+    block:{color:'#10b981',label:'🔄 For přes seznam',rows:[{text:'Pro každou',pill:{bg:'#065f46',text:'barvu'},after:'v',pill2:{bg:'#047857',text:'barvy'}},{indent:true,text:'Řekni',pill:{bg:'#1d4ed8',text:'barva'}}]},
+    opts:[
+      {c:`<span class='kw'>for</span> barva <span class='kw'>in</span> barvy:<br><span class='cind'><span class='fn'>print</span>(barva)</span>`,ok:true},
+      {c:`<span class='kw'>for</span> i <span class='kw'>in</span> <span class='fn'>range</span>(<span class='fn'>len</span>(barvy)):<br><span class='cind'><span class='fn'>print</span>(barvy[i])</span>`,ok:false},
+      {c:`<span class='kw'>for</span> barvy <span class='kw'>in</span> barva:<br><span class='cind'><span class='fn'>print</span>(barva)</span>`,ok:false},
+      {c:`<span class='kw'>foreach</span> barva <span class='kw'>in</span> barvy:<br><span class='cind'><span class='fn'>print</span>(barva)</span>`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'for barva in barvy: je čitelný a přímý způsob procházení seznamu. Python foreach nezná — to je z jiných jazyků.'},
+    no:{h:'Dívej se na pořadí: položka in seznam.',b:'for položka in seznam: — nejdřív jméno pro každý prvek, pak in, pak název seznamu. foreach Python nezná.'}
+  },
+  {
+    tier:3,
+    title:'List comprehension',
+    sub:'Jak vytvoříme seznam čtverců čísel 0–4 na jeden řádek?',
+    hint:'List comprehension je zkrácený způsob tvorby seznamu: <b>[výraz for prvek in zdroj]</b>.',
+    block:{color:'#0891b2',label:'⚡ Zkrácený seznam',rows:[{text:'Vytvoř seznam: pro každé i od 0 do 4 → i×i'}]},
+    opts:[
+      {c:`čtverce <span class='kw'>=</span> [i<span class='kw'>**</span><span class='num'>2</span> <span class='kw'>for</span> i <span class='kw'>in</span> <span class='fn'>range</span>(<span class='num'>5</span>)]`,ok:true},
+      {c:`čtverce <span class='kw'>=</span> (i<span class='kw'>**</span><span class='num'>2</span> <span class='kw'>for</span> i <span class='kw'>in</span> <span class='fn'>range</span>(<span class='num'>5</span>))`,ok:false},
+      {c:`čtverce <span class='kw'>=</span> [<span class='kw'>for</span> i <span class='kw'>in</span> <span class='fn'>range</span>(<span class='num'>5</span>): i<span class='kw'>**</span><span class='num'>2</span>]`,ok:false},
+      {c:`<span class='kw'>for</span> i <span class='kw'>in</span> <span class='fn'>range</span>(<span class='num'>5</span>):<br><span class='cind'>čtverce.<span class='fn'>append</span>(i<span class='kw'>**</span><span class='num'>2</span>)</span>`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'[výraz for prvek in zdroj] — výraz přijde jako první, pak for. () by byl generátor, ne seznam. Pořadí se liší od anglické věty.'},
+    no:{h:'Podívej se na typ závorek a na pořadí: výraz, pak for.',b:'List comprehension = [] s výrazem napřed: [i**2 for i in range(5)]. () tvoří generátor. Pořadí nelze obrátit.'}
+  },
+  {
+    tier:3,
+    title:'Ošetření chyby',
+    sub:'Jak ošetříme situaci, kdy uživatel zadá text místo čísla?',
+    hint:'<b>try:</b> zkusí provést kód. Pokud nastane chyba, <b>except:</b> ji zachytí a kód nespadne.',
+    block:{color:'#dc2626',label:'🛡 Ošetření chyby',rows:[{text:'Zkus:'},{indent:true,text:'Převeď vstup na číslo'},{text:'Pokud chyba:'},{indent:true,text:'Řekni',pill:{bg:'#991b1b',text:'"Zadej číslo!"'}}]},
+    opts:[
+      {c:`<span class='kw'>try</span>:<br><span class='cind'>číslo <span class='kw'>=</span> <span class='fn'>int</span>(<span class='fn'>input</span>())</span><span class='kw'>except</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Zadej číslo!"</span>)</span>`,ok:true},
+      {c:`<span class='kw'>if</span> <span class='fn'>input</span>() <span class='kw'>is</span> int:<br><span class='cind'>číslo <span class='kw'>=</span> <span class='fn'>int</span>(<span class='fn'>input</span>())</span><span class='kw'>else</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Zadej číslo!"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>try</span>:<br><span class='cind'>číslo <span class='kw'>=</span> <span class='fn'>int</span>(<span class='fn'>input</span>())</span><span class='kw'>catch</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Zadej číslo!"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>try</span>:<br>číslo <span class='kw'>=</span> <span class='fn'>int</span>(<span class='fn'>input</span>())<br><span class='kw'>except</span>:<br><span class='fn'>print</span>(<span class='str'>"Zadej číslo!"</span>)`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'try/except je dvojice jako if/else. except zachytí libovolnou chybu. Python používá except — ne catch jako JavaScript nebo Java.'},
+    no:{h:'Podívej se na zelenou odpověď — dívej se na slovo po try a na odsazení.',b:'Python používá try/except (ne try/catch). Obě části musí mít odsazené příkazy uvnitř.'}
+  },
+  {
+    tier:3,
+    title:'Logické operátory',
+    sub:'Jak vypíšeme „Vstup povolen", pokud je věk >= 18 NEBO má uživatel průkaz?',
+    hint:'<b>or</b> = stačí, aby platila alespoň jedna z podmínek. <b>and</b> = obě musí platit zároveň.',
+    block:{color:'#f97316',label:'🔀 Logika',rows:[{text:'Pokud',pill:{bg:'#c2410c',text:'věk'},after:'>= 18'},{text:'NEBO',pill:{bg:'#c2410c',text:'má_průkaz'},after:'== True'},{indent:true,text:'Řekni',pill:{bg:'#1d4ed8',text:'"Vstup povolen"'}}]},
+    opts:[
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>18</span> <span class='kw'>or</span> má_průkaz:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Vstup povolen"</span>)</span>`,ok:true},
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>18</span> <span class='kw'>and</span> má_průkaz:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Vstup povolen"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>18</span> <span class='kw'>||</span> má_průkaz:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Vstup povolen"</span>)</span>`,ok:false},
+      {c:`<span class='kw'>if</span> věk <span class='kw'>>=</span> <span class='num'>18</span> <span class='kw'>or</span> má_průkaz <span class='kw'>== True</span>:<br><span class='cind'><span class='fn'>print</span>(<span class='str'>"Vstup povolen"</span>)</span>`,ok:false},
+    ],
+    ok:{h:'Přesně tak.',b:'or stačí, když platí alespoň jedna podmínka. Python píše or slovně — || je z jiných jazyků. Proměnná má_průkaz je sama o sobě True/False — == True je zbytečné.'},
+    no:{h:'Dívej se na klíčové slovo mezi podmínkami a na způsob zápisu.',b:'Python píše or (ne ||). and by vyžadovalo splnění obou najednou. A == True u booleanu není nutné — proměnná sama je podmínka.'}
+  },
+  {
+    tier:3,
+    title:'Metoda append',
+    sub:'Jak přidáme hodnotu „žlutá" na konec existujícího seznamu „barvy"?',
+    hint:'Metoda <b>.append()</b> přidá prvek na konec seznamu. Volá se přímo na proměnné se seznamem.',
+    block:{color:'#7c3aed',label:'➕ Přidání do seznamu',rows:[{text:'Do',pill:{bg:'#5b21b6',text:'barvy'},after:'přidej',pill2:{bg:'#4c1d95',text:'"žlutá"'}}]},
+    opts:[
+      {c:`barvy.<span class='fn'>append</span>(<span class='str'>"žlutá"</span>)`,ok:true},
+      {c:`barvy <span class='kw'>+=</span> <span class='str'>"žlutá"</span>`,ok:false},
+      {c:`barvy[<span class='fn'>len</span>(barvy)] <span class='kw'>=</span> <span class='str'>"žlutá"</span>`,ok:false},
+      {c:`<span class='fn'>add</span>(barvy, <span class='str'>"žlutá"</span>)`,ok:false},
+    ],
+    ok:{h:'Správně.',b:'.append() je metoda seznamu — voláme ji přímo na proměnné: seznam.append(hodnota). += by nefungovalo pro přidání jedné položky do seznamu.'},
+    no:{h:'Podívej se na zelenou odpověď — metoda se volá přímo na proměnné.',b:'.append(hodnota) je správný způsob. += funguje pro čísla nebo texty, ne pro přidání položky do seznamu. add() Python nezná.'}
+  },
+];
+
+// ─────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────
+let qi = 0, score = 0, answered = false;
+let timerSec = 0, timerInterval = null;
+const results = []; // true/false per question
+
+// ─────────────────────────────────────────
+//  TIMER
+// ─────────────────────────────────────────
+function startTimer() {
+  timerInterval = setInterval(() => {
+    timerSec++;
+    const m = String(Math.floor(timerSec/60)).padStart(2,'0');
+    const s = String(timerSec%60).padStart(2,'0');
+    document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+// ─────────────────────────────────────────
+//  DOTS
+// ─────────────────────────────────────────
+function renderDots() {
+  const el = document.getElementById('scoreDots');
+  el.innerHTML = QS.map((_,i) => {
+    let cls = 'sdot';
+    if (i < results.length) cls += results[i] ? ' hit' : ' miss';
+    return `<div class="${cls}"></div>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────
+//  PROGRESS
+// ─────────────────────────────────────────
+function renderProgress(tierName, tierColor) {
+  const pct = (qi / QS.length) * 100;
+  document.getElementById('progFill').style.width = pct + '%';
+  document.getElementById('progCount').textContent = `${qi} / ${QS.length}`;
+  document.getElementById('progTierLabel').textContent = tierName;
+  document.getElementById('progTierLabel').style.color = tierColor || '#888';
+}
+
+// ─────────────────────────────────────────
+//  TIER INTRO
+// ─────────────────────────────────────────
+function showTierIntro(tierIdx, callback) {
+  const t = TIERS[tierIdx];
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="tier-intro">
+      <div class="tier-number">Úroveň ${tierIdx+1} ze 4</div>
+      <div class="tier-title">${t.name}</div>
+      <div class="tier-desc">${t.desc}</div>
+      <div class="tier-concepts">${t.concepts.map(c=>`<span class="concept-tag">${c}</span>`).join('')}</div>
+      <button class="start-btn" id="startBtn">Začít →</button>
+    </div>`;
+  renderProgress(t.name, t.color);
+  document.getElementById('startBtn').addEventListener('click', callback);
+}
+
+// ─────────────────────────────────────────
+//  RENDER QUESTION
+// ─────────────────────────────────────────
+function buildRow(r) {
+  let inner = '';
+  if (r.text) inner += `<span>${r.text}</span>`;
+  if (r.pill) inner += `<span class="bpill" style="background:${r.pill.bg}">${r.pill.text}</span>`;
+  if (r.after) inner += `<span>${r.after}</span>`;
+  if (r.pill2) inner += `<span class="bpill" style="background:${r.pill2.bg}">${r.pill2.text}</span>`;
+  return `<div class="brow${r.indent?' ind':''}">${inner}</div>`;
+}
+
+function renderQuestion() {
+  answered = false;
+  const q = QS[qi];
+  const t = TIERS[q.tier];
+  const shuffled = [...q.opts].sort(() => Math.random() - 0.5);
+
+  renderProgress(t.name, t.color);
+
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="qcard">
+      <div class="q-label">
+        <span class="q-num">Otázka ${qi+1} / ${QS.length}</span>
+        <span class="q-tier-tag" style="color:${t.color};border-color:${t.color}">${t.name}</span>
+      </div>
+      <div class="q-title">${q.title}</div>
+      <div class="q-sub">${q.sub}</div>
+      <div class="hint"><div>💡</div><div>${q.hint}</div></div>
+      <div class="block-section">
+        <div class="section-eyebrow">Blok</div>
+        <div class="bblock">
+          <div class="bhead" style="background:${q.block.color}">${q.block.label}</div>
+          <div class="bbody">${q.block.rows.map(buildRow).join('')}</div>
+        </div>
+      </div>
+      <div class="rule"></div>
+      <div class="section-eyebrow" style="margin-bottom:12px">Vyber správný Python kód</div>
+      <div class="opts-grid" id="opts">
+        ${shuffled.map(o=>`
+          <button class="opt" onclick="pick(this,${o.ok})" data-ok="${o.ok}">
+            <div class="code-line">${o.c}</div>
+            <div class="opt-mark">${o.ok?'✓':'✕'}</div>
+          </button>`).join('')}
+      </div>
+      <div class="fb" id="fb"></div>
+      <button class="next-btn" id="nxt" onclick="advance()">
+        ${qi < QS.length-1 ? 'Další otázka →' : 'Zobrazit výsledky →'}
+      </button>
+    </div>`;
+}
+
+// ─────────────────────────────────────────
+//  PICK
+// ─────────────────────────────────────────
+function pick(btn, isOk) {
+  if (answered) return;
+  answered = true;
+
+  document.querySelectorAll('.opt').forEach(b => {
+    b.classList.add('locked');
+    if (b.dataset.ok === 'true') b.classList.add('correct');
+  });
+
+  const q = QS[qi];
+  results.push(isOk);
+  renderDots();
+
+  if (isOk) {
+    btn.classList.add('correct');
+    score++;
+  } else {
+    btn.classList.add('wrong');
+  }
+
+  const fb = document.getElementById('fb');
+  fb.className = 'fb show ' + (isOk ? 'ok' : 'look');
+  const f = isOk ? q.ok : q.no;
+  fb.innerHTML = `<div class="fb-icon">${isOk?'✦':'→'}</div><div class="fb-body"><strong>${f.h}</strong>${f.b}</div>`;
+  document.getElementById('nxt').classList.add('show');
+}
+
+// ─────────────────────────────────────────
+//  ADVANCE
+// ─────────────────────────────────────────
+function advance() {
+  const next = qi + 1;
+  const curTier = QS[qi].tier;
+  qi++;
+
+  if (qi >= QS.length) {
+    showWin();
+    return;
+  }
+
+  const nextTier = QS[qi].tier;
+  if (nextTier !== curTier) {
+    showTierIntro(nextTier, renderQuestion);
+  } else {
+    renderQuestion();
+  }
+}
+
+// ─────────────────────────────────────────
+//  WIN
+// ─────────────────────────────────────────
+function showWin() {
+  clearInterval(timerInterval);
+  const m = String(Math.floor(timerSec/60)).padStart(2,'0');
+  const s = String(timerSec%60).padStart(2,'0');
+  const pct = Math.round((score/QS.length)*100);
+
+  const msgs = [
+    ['Dokončeno.', `Všechny otázky jsou za tebou. Správně jsi odpověděl/a na ${score} z ${QS.length} — to je solidní základ pro psaní v Pythonu.`],
+    ['Docela slušný výkon.', `${score} z ${QS.length} správných odpovědí — zvládl/a jsi to s přehledem. Pár věcí si ještě sedá na místo.`],
+    ['Začátek je za tebou.', `${score} z ${QS.length} správně. Každá otázka, která nešla napoprvé, ti ukázala, co ještě zpevnit — to je přesně k čemu cvičení slouží.`],
+  ];
+  const [h, b] = msgs[pct >= 90 ? 0 : pct >= 60 ? 1 : 2];
+
+  renderProgress('Hotovo!', '#16a34a');
+  document.getElementById('main').innerHTML = `
+    <div class="win">
+      <div class="win-label">Výsledky</div>
+      <div class="win-title">${h}</div>
+      <div class="win-sub">${b}</div>
+      <div class="win-grid">
+        <div class="win-stat"><div class="win-stat-val">${score}/${QS.length}</div><div class="win-stat-lbl">Správných odpovědí</div></div>
+        <div class="win-stat"><div class="win-stat-val">${pct} %</div><div class="win-stat-lbl">Úspěšnost</div></div>
+        <div class="win-stat"><div class="win-stat-val">${m}:${s}</div><div class="win-stat-lbl">Celkový čas</div></div>
+        <div class="win-stat"><div class="win-stat-val">4</div><div class="win-stat-lbl">Splněné úrovně</div></div>
+      </div>
+      <button class="restart-btn" onclick="restart()">↺ Začít znovu</button>
+    </div>`;
+  renderDots();
+}
+
+// ─────────────────────────────────────────
+//  RESTART
+// ─────────────────────────────────────────
+function restart() {
+  qi = 0; score = 0; timerSec = 0; answered = false;
+  results.length = 0;
+  document.getElementById('timerDisplay').textContent = '00:00';
+  clearInterval(timerInterval);
+  startTimer();
+  renderDots();
+  showTierIntro(0, renderQuestion);
+}
+
+// ─────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────
+renderDots();
+startTimer();
+showTierIntro(0, renderQuestion);
+</script>
+</body>
+</html>
